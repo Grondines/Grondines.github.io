@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="fr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<base href="/">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GRONDINES // FW 14.04</title>
+<style>
+  *{box-sizing:border-box} html,body{margin:0;min-height:100%;background:#020906;color:#d8ffe8;font:16px/1.5 Arial,sans-serif;user-select:none}
+  body{overflow-x:hidden;background:radial-gradient(ellipse at 50% 0,#07331d 0,#03130b 48%,#020705 100%)}
+  #matrix{position:fixed;top:0;right:0;bottom:0;left:0;width:100%;height:100%;opacity:.22;pointer-events:none}
+  #state{display:none!important} main{position:relative;z-index:1;max-width:920px;margin:0 auto;padding:28px 24px 34px}
+  header{text-align:center;margin:4px 0 25px} .eyebrow{color:#45d879;font:12px Consolas,monospace;letter-spacing:4px}
+  h1{margin:5px 0;color:#caffd9;font-size:34px;letter-spacing:3px;text-shadow:0 0 18px #13ba5d}
+  .sub{margin:0;color:#75a788;font:13px Consolas,monospace;letter-spacing:1px}
+  .modes{display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
+  .mode{flex:1 1 220px;max-width:280px;min-height:118px;margin:8px;padding:18px 16px;border:1px solid #176d3a;border-radius:12px;background:linear-gradient(145deg,rgba(7,35,20,.94),rgba(2,13,8,.96));color:#b6f8ca;text-align:left;box-shadow:0 0 18px rgba(0,255,100,.08);transition:transform .18s,border-color .18s,box-shadow .18s}
+  .mode:hover,.mode:focus{outline:3px solid #3388ff;outline-offset:2px;transform:translateY(-3px);border-color:#3388ff;box-shadow:0 0 24px rgba(45,130,255,.35)}
+  .mode.selected{border-color:#4cff8e;box-shadow:inset 0 0 18px rgba(32,255,113,.12),0 0 20px rgba(0,255,100,.18)}
+  .mode[disabled]{opacity:.42}.mode strong{display:block;font-size:21px;letter-spacing:1px}.mode small{display:block;margin-top:6px;color:#74a989;font:11px Consolas,monospace}
+  #gobtn{display:block;width:100%;margin:17px 0 0;padding:18px;border:1px solid #3cf27d;border-radius:10px;background:#06321a;color:#9cffb8;font-size:24px;font-weight:bold;letter-spacing:4px;text-shadow:0 0 12px #18d85d}
+  #gobtn:focus{outline:2px solid #b4ffca;outline-offset:3px} #gobtn[disabled]{color:#83a390;border-color:#326744}
+  #gobtn.done{color:#b5ffd0;border-color:#2fda72} #gobtn.bad{color:#ff9a9a;border-color:#a63d3d}
+  #rail{height:5px;margin-top:15px;background:#0c2415;border-radius:4px;overflow:hidden} #fill{height:100%;width:0;background:#39ec79;transition:width .3s}
+  #fill.done{background:#8dffb2} #fill.bad{background:#ff6969}
+  #gostat{min-height:22px;margin:10px 0 18px;color:#75a788;font:12px Consolas,monospace;text-align:center;direction:ltr}
+  #gostat.ok{color:#6dff9b} #gostat.bad{color:#ff8585}
+  .logbox{border:1px solid #14572e;border-radius:10px;background:rgba(0,8,4,.88);overflow:hidden;box-shadow:0 0 24px rgba(0,255,100,.08)}
+  .loghead{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid #14572e;color:#8dffad;font:12px Consolas,monospace;letter-spacing:2px}
+  #connection{color:#6a9c79;letter-spacing:0} #connection.live{color:#71ff9b}
+  #clear-cache{position:fixed;z-index:8;left:12px;bottom:12px;padding:8px 11px;border:1px solid #257746;border-radius:7px;background:rgba(0,16,8,.94);color:#8df5ad;font:11px Consolas,monospace;letter-spacing:1px}
+  #clear-cache:hover,#clear-cache:focus{outline:2px solid #3388ff;outline-offset:2px;border-color:#3388ff}
+  #clear-cache:disabled{opacity:.55}
+  #out{display:block!important;height:190px;overflow:auto;padding:10px 14px;color:#8dcba2;font:11px/1.55 Consolas,monospace;white-space:pre-wrap;direction:ltr;user-select:text}
+  .logline{margin:0 0 4px;overflow-wrap:anywhere}.logline.local{color:#beffce}.logline.error{color:#ff9292}
+  #success-pop{display:none;position:fixed;z-index:5;top:0;right:0;bottom:0;left:0;align-items:center;justify-content:center;background:rgba(0,8,4,.56);pointer-events:none}
+  #success-pop.show{display:flex} #success-pop span{padding:22px 34px;border:2px solid #40ff75;border-radius:14px;background:rgba(0,20,8,.92);color:#63ff88;font:bold 42px/1 Arial,sans-serif;letter-spacing:7px;text-shadow:0 0 12px #16ff58,0 0 30px #16ff58;box-shadow:0 0 34px rgba(0,255,80,.55);animation:pop-in .22s ease-out}
+  .mode.bad{border-color:#ff4f5e;color:#ffc0c4}.mode.done{border-color:#50ff80}
+  @keyframes pop-in{from{transform:scale(.72);opacity:.2}to{transform:scale(1);opacity:1}}
+  @media(max-width:560px){main{padding:18px 14px}h1{font-size:27px}.modes{gap:9px}.mode{min-height:90px;flex-basis:100%;max-width:none;padding:13px 15px}#out{height:155px}}
+</style>
+</head>
+<body>
+<canvas id="matrix"></canvas><div id="state"></div>
+<script>
+(function(){
+  var isPages = location.hostname === "grondines.github.io";
+  var base = isPages ? "https://grondines-hen-relay.1404hen.workers.dev" : "";
+  var session = (+new Date()).toString(36) + "-" + Math.random().toString(36).slice(2)
+    + Math.random().toString(36).slice(2);
+  window.__GRONDINES_API_BASE = base;
+  window.__GRONDINES_SESSION = session;
+  window.__GRONDINES_API_URL = function(path){
+    var value = String(path || "").replace(/^\/+/, "");
+    var root = base ? base.replace(/\/+$/, "") + "/" : location.href;
+    var url = new URL(value, root);
+    url.searchParams.set("session", session);
+    return url.href;
+  };
+})();
+</script>
+<main>
+  <header><div class="eyebrow">GRONDINES</div><h1>PS4 HEN</h1><p class="sub">FIRMWARE 14.04 · JOURNAL DE CHARGEMENT EN DIRECT</p></header>
+  <section class="modes" aria-label="Choisir le HEN">
+    <button id="mode-ps4" class="mode selected" disabled><strong>PS4 HEN</strong><small>PAYLOAD 14.04</small></button>
+    <button id="mode-goldhen" class="mode" disabled><strong>GOLDHEN</strong><small>2.4b19 · FW 14.04</small></button>
+    <button id="mode-nexhen" class="mode" disabled><strong>NEXHEN</strong><small>PS4 1.10 · FW 14.04</small></button>
+  </section>
+  <div id="rail"><div id="fill"></div></div><div id="gostat">EN ATTENTE DU NAVIGATEUR PS4</div>
+  <section class="logbox"><div class="loghead"><span>JOURNAL SYSTÈME</span><span id="connection">CONNEXION…</span></div><div id="out" role="log" aria-live="polite"></div></section>
+</main>
+<div id="success-pop"><span>JAILBREAK</span></div>
+<button id="clear-cache" type="button" title="Efface le stockage du site et recharge les scripts; le cache global du navigateur n’est pas accessible aux pages web.">Clear cache</button>
+<script>
+(function(){var c=document.getElementById("matrix"),x=c.getContext("2d"),w=0,h=0,drops=[],font=14,matrixColor="#27d96b";
+ window.__setMatrixColor=function(color){matrixColor=color;};
+ function size(){w=c.width=window.innerWidth;h=c.height=window.innerHeight;drops=[];for(var i=0;i<Math.ceil(w/font);i++)drops[i]=Math.random()*-80;}
+ function draw(){x.fillStyle="rgba(0,8,4,.12)";x.fillRect(0,0,w,h);x.fillStyle=matrixColor;x.font=font+"px monospace";
+  for(var i=0;i<drops.length;i++){var t=String.fromCharCode(0x30a0+Math.random()*96);x.fillText(t,i*font,drops[i]*font);if(drops[i]*font>h&&Math.random()>.975)drops[i]=0;drops[i]+=.45;}window.requestAnimationFrame(draw);}
+ window.addEventListener("resize",size,false);size();draw();})();
+</script>
+
+<script>
+/* ES5 ONLY on purpose: this runs before anything else on the console.
+   ---------------------------------------------------------------------
+   THE ADDRESS BAR.
+   The bootstrap reads its settings out of location.search, and it is never
+   edited here, so they have to be in the URL when the module loads:
+     chain_afunix.js  repl, verbose, h1, primattempts
+     core.js          slots          <- 5000000 is MEASURED; 500000 gives
+                                        source-covered=false and ADDROF-FAIL
+   They are therefore pushed in with history.replaceState -- no navigation,
+   no second page load -- and taken straight back out again the moment the
+   console's own REPL is up. Waiting for the REPL is not a guess: it only
+   comes up after the whole primitive is built, so every one of those reads
+   is long past by then. (`auto` is NOT read by anything in the chain; the
+   old 14.02 page invented it for its own redirect, which is why there is no
+   redirect here at all.) */
+(function(){
+  var Q = "h1=1&repl=1&verbose=1&slots=5000000&primattempts=3";
+  var BARE = location.pathname;
+  function set(q){
+    try{ history.replaceState(null, "", q ? (BARE + "?" + q) : BARE); }catch(e){}
+  }
+  if(location.search.indexOf("slots=")<0) set(Q);
+  window.__cleanBar = function(){ set(""); };
+})();
+</script>
+
+<script>
+(function(){
+  var s=document.getElementById("gostat"),f=document.getElementById("fill"),armed=false,pressed=false,active=null;
+  window.__henBusy=false;
+  window.addEventListener("pageshow",function(e){if(e.persisted)location.reload();});
+  var out=document.getElementById("out"),conn=document.getElementById("connection"),seq=0;
+  var mps4=document.getElementById("mode-ps4"),mgold=document.getElementById("mode-goldhen"),mnex=document.getElementById("mode-nexhen"),buttons=[mps4,mgold,mnex];
+  var pageSession=window.__GRONDINES_SESSION;
+  var successPop=document.getElementById("success-pop"),flashTimer=null,flashIndex=0;
+  function celebrate(){var colors=["#00ff4c","#ffe600","#ff2638","#2185ff","#b52dff"];
+    successPop.className="show";if(flashTimer)clearInterval(flashTimer);flashIndex=0;
+    flashTimer=setInterval(function(){var color=colors[flashIndex%colors.length];
+      document.body.style.backgroundImage="radial-gradient(ellipse at 50% 0,"+color+" 0,#03130b 48%,#020705 100%)";
+      if(window.__setMatrixColor)window.__setMatrixColor(color);flashIndex++;
+      if(flashIndex>=15){clearInterval(flashTimer);flashTimer=null;document.body.style.backgroundImage="";
+        if(window.__setMatrixColor)window.__setMatrixColor("#27d96b");}
+    },260);
+    setTimeout(function(){successPop.className="";},3900);
+  }
+
+  function get(u,cb){
+    var x=new XMLHttpRequest(),url=window.__GRONDINES_API_URL?window.__GRONDINES_API_URL(u):u;
+    url+=(url.indexOf("?")<0?"?":"&")+"_="+(+new Date());
+    x.open("GET",url,true);
+    x.onreadystatechange=function(){if(x.readyState!==4)return;var j=null;try{j=JSON.parse(x.responseText);}catch(e){}cb(x.status,j);};
+    x.onerror=function(){cb(0,null);};
+    try{x.send(null);}catch(e){cb(0,null);}
+  }
+
+  function addLine(t,kind){var p=document.createElement("div");p.className="logline"+(kind?" "+kind:"");
+    p.textContent=t;out.appendChild(p);while(out.childNodes.length>180)out.removeChild(out.firstChild);out.scrollTop=out.scrollHeight;}
+  function stream(){get("/out?since="+seq,function(st,j){
+    if(j&&j.items){conn.className="live";conn.textContent="RELAIS CONNECTÉ";
+      for(var i=0;i<j.items.length;i++){var e=j.items[i];seq=e.i+1;addLine("["+e.k+"] "+e.t,e.k==="err"?"error":"");}}
+    else{conn.className="";conn.textContent="RELAIS INDISPONIBLE";}window.setTimeout(stream,350);
+  });}
+  get("/stat",function(st,j){
+    if(j&&j.ok){conn.className="live";conn.textContent=j.page_alive?"RELAIS CONNECTÉ · PS4 EN LIGNE":"RELAIS CONNECTÉ · PS4 EN ATTENTE";}
+    else{conn.className="";conn.textContent="RELAIS INDISPONIBLE";}
+  });
+  stream();
+
+  function setButtonsDisabled(value){for(var i=0;i<buttons.length;i++)buttons[i].disabled=value;}
+  function start(mode,button){if(!armed||pressed)return;pressed=true;window.__henBusy=true;active=button;setButtonsDisabled(true);
+    mps4.className=mode==="ps4hen"?"mode selected":"mode";
+    mgold.className=mode==="goldhen"?"mode selected":"mode";
+    mnex.className=mode==="nexhen"?"mode selected":"mode";
+    var label=mode==="nexhen"?"NexHEN PS4 1.10":(mode==="goldhen"?"GoldHEN 2.4b19":"PS4 HEN 14.04");
+    addLine("Demande reçue : "+label+".","local");s.className="";s.textContent="CHARGEMENT : "+label;
+    button.getElementsByTagName("small")[0].textContent="DÉMARRAGE…";
+    get("/jb?mode="+encodeURIComponent(mode),function(st,j){
+      if(!j||!j.ok){window.__henBusy=false;pressed=false;button.className="mode bad";s.className="bad";s.textContent="Restart your console — "+((j&&j.why)||("http "+st));addLine("Démarrage refusé : "+s.textContent,"error");return;}
+      var poll=setInterval(function(){get("/jbstat",function(st2,k){if(!k)return;var tot=k.total||7;
+        f.style.width=Math.round((k.step||0)/tot*100)+"%";
+        if(k.state==="running"){button.getElementsByTagName("small")[0].textContent="ÉTAPE "+(k.step||0)+" / "+tot;s.textContent=k.phase||"";}
+        else if(k.state==="done"){clearInterval(poll);window.__henBusy=false;f.className="done";f.style.width="100%";button.className="mode selected done";button.getElementsByTagName("small")[0].textContent="CHARGÉ";s.className="ok";s.textContent=label+" chargé.";addLine("Séquence terminée : "+label,"local");celebrate();}
+        else if(k.state==="failed"){clearInterval(poll);window.__henBusy=false;f.className="bad";button.className="mode bad";button.getElementsByTagName("small")[0].textContent="ARRÊTÉ";s.className="bad";s.textContent="Restart your console — "+(k.err||"stopped");addLine("Séquence arrêtée : "+s.textContent,"error");}
+      });},1000);
+    });
+  }
+  mps4.onclick=function(){start("ps4hen",mps4);};
+  mgold.onclick=function(){start("goldhen",mgold);};
+  mnex.onclick=function(){start("nexhen",mnex);};
+
+  document.getElementById("clear-cache").onclick=function(){
+    var button=this;if(window.__henBusy){button.textContent="WAIT FOR HEN";return;}
+    button.disabled=true;button.textContent="Clearing…";
+    var jobs=[];
+    try{localStorage.clear();sessionStorage.clear();}catch(e){}
+    try{if(window.caches&&caches.keys)jobs.push(caches.keys().then(function(keys){return Promise.all(keys.map(function(key){return caches.delete(key);}));}));}catch(e){}
+    try{if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations)jobs.push(navigator.serviceWorker.getRegistrations().then(function(regs){return Promise.all(regs.map(function(reg){return reg.unregister();}));}));}catch(e){}
+    Promise.all(jobs).then(function(){var u=new URL(location.href);u.searchParams.set("clearCache",String(+new Date()));location.replace(u.pathname+u.search+u.hash);},function(){var u=new URL(location.href);u.searchParams.set("clearCache",String(+new Date()));location.replace(u.pathname+u.search+u.hash);});
+  };
+
+  /* ARMING. Not pressable until the console's own REPL is long-polling
+     GET /cmd -- that is what executes the stages, so arming on anything
+     else would queue work nothing is listening for. */
+  var waited=0,arm=setInterval(function(){
+    waited+=1000;
+    get("/jbstat",function(st,j){
+      if(j&&j.page_alive&&!armed&&!pressed){
+        armed=true;clearInterval(arm);
+        if(window.__cleanBar)window.__cleanBar();   /* settings are read; tidy up */
+        setButtonsDisabled(false);s.textContent="CHOISIS UN MODE POUR DÉMARRER";
+      }
+    });
+    if(waited>240000&&!armed){
+      clearInterval(arm);s.className="bad";
+      s.textContent="Restart your console — exploit page did not become ready";
+    }
+  },1000);
+})();
+</script>
+
+<script>
+(function(){
+  var m=document.createElement("script");m.type="module";
+  var b=new URLSearchParams(location.search).get("clearCache");
+  m.src="./chain_afunix.js?v=fw1404-jb4"+(b?"&b="+encodeURIComponent(b):"");document.body.appendChild(m);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+name: Publish Grondines GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Assemble static host
+        run: |
+          mkdir -p _site/stages _site/patches _site/payloads
+          cp index.html chain_afunix.js core.js mem.js int64.js ps4_offsets.js payload.bin _site/
+          cp stages/01_fire_bh.js stages/02_hen_def.js stages/02_goldhen_def.js stages/02_nexhen_def.js _site/stages/
+          cp patches/1404patch.bin patches/hen_1404_v2.bin _site/patches/
+          cp payloads/GoldHEN_v2.4b19.bin payloads/nexHEN-PS4.bin _site/payloads/
+          touch _site/.nojekyll
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - name: Deploy Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
