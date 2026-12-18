@@ -27,8 +27,9 @@ jobs:
         uses: actions/configure-pages@v5
       - name: Assemble static host
         run: |
-          mkdir -p _site/stages _site/patches _site/payloads
-          cp index.html chain_afunix.js core.js mem.js int64.js ps4_offsets.js payload.bin _site/
+          mkdir -p _site/stages _site/patches _site/payloads _site/afterglow
+          cp index.html chain_afunix.js core.js mem.js int64.js ps4_offsets.js payload.bin afterglow_grondines.js _site/
+          cp afterglow/afterglow.js afterglow/core.js afterglow/mem.js afterglow/int64.js afterglow/ps4_offsets.js afterglow/hen.bin afterglow/goldhen.bin afterglow/patchset-1402.bin afterglow/LICENSE afterglow/LICENSE-raw13g _site/afterglow/
           cp stages/01_fire_bh.js stages/02_hen_def.js stages/02_goldhen_def.js stages/02_nexhen_def.js _site/stages/
           cp patches/1404patch.bin patches/hen_1404_v2.bin _site/patches/
           cp payloads/GoldHEN_v2.4b19.bin payloads/nexHEN-PS4.bin _site/payloads/

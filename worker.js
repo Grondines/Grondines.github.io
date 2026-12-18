@@ -2,6 +2,8 @@ const FEED_LIMIT = 1000;
 const COMMAND_TTL_MS = 300000;
 const COMMAND_WAIT_MS = 25000;
 const FEED_WAIT_MS = 20000;
+const AFTERGLOW_TOTAL = 5;
+const AFTERGLOW_MODES = new Set(["ps4hen", "goldhen", "nexhen"]);
 
 const STAGES = {
   ps4hen: [
@@ -47,7 +49,7 @@ function freshState() {
     feed: [], nextId: 0, queue: [], inflight: null, lastPoll: 0,
     jb: { state: "idle", step: 0, total: 7, phase: "", ok: null,
       err: null, steps: [], started: null, session: null, mode: null,
-      current: null }
+      fw: null, current: null }
   };
 }
 
@@ -111,7 +113,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/health") {
       return cors(jsonResponse({ ok: true, service: "grondines-hen-relay",
-        transport: "durable-object", version: "relay-2" }));
+        transport: "durable-object", version: "relay-3" }));
     }
     if (request.method === "GET" && safeRoute(request) === "/sessions") {
       try {
@@ -130,8 +132,10 @@ export default {
         try {
           const mode = (url.searchParams.get("mode") || "").slice(0, 32);
           const ua = (request.headers.get("User-Agent") || "").slice(0, 300);
+          const fw = url.searchParams.get("fw") === "14.02" ? "14.02" : "14.04";
           const target = "https://registry/record?session=" + encodeURIComponent(session)
-            + "&mode=" + encodeURIComponent(mode) + "&ua=" + encodeURIComponent(ua);
+            + "&mode=" + encodeURIComponent(mode) + "&fw=" + encodeURIComponent(fw)
+            + "&ua=" + encodeURIComponent(ua);
           ctx.waitUntil(env.RELAY.get(env.RELAY.idFromName("__registry__"))
             .fetch(target).then(() => {}).catch(() => {}));
         } catch (_) { }
@@ -325,7 +329,33 @@ export class Relay {
     return waiting;
   }
 
-  async begin(mode, session) {
+  async begin(mode, session, fw) {
+    const firmware = fw === "14.02" ? "14.02" : "14.04";
+    if (firmware === "14.02") {
+      if (!AFTERGLOW_MODES.has(mode)) {
+        return jsonResponse({ ok: false, why: "unknown or unavailable HEN mode" });
+      }
+      const start = await this.exclusive(async () => {
+        const alive = this.data.lastPoll && Date.now() - this.data.lastPoll < 32000;
+        if (!alive) return { error: "PS4 page is not connected; reload it and wait for the buttons" };
+        if (this.data.jb.state === "running") return { error: "already running" };
+        if (this.data.jb.state === "done" && this.data.jb.session === session) return { error: "already done" };
+        if (this.data.jb.state === "failed" || this.data.jb.state === "done") {
+          this.append("log", "JB-RESET  new run after previous " + this.data.jb.state);
+        }
+        this.data.jb = {
+          state: "running", step: 0, total: AFTERGLOW_TOTAL,
+          phase: "démarrage Afterglow " + firmware + " (" + mode + ")", ok: null,
+          err: null, steps: [], started: new Date().toISOString(),
+          session, mode, fw: firmware, current: null
+        };
+        await this.persist();
+        return { ok: true };
+      });
+      if (!start.ok) return jsonResponse({ ok: false, why: start.error });
+      return jsonResponse({ ok: true, state: "running", fw: firmware, mode,
+        total: AFTERGLOW_TOTAL, from: 1 });
+    }
     if (!STAGES[mode]) return jsonResponse({ ok: false, why: "unknown or unavailable HEN mode" });
     const start = await this.exclusive(async () => {
       const alive = this.data.lastPoll && Date.now() - this.data.lastPoll < 32000;
@@ -338,14 +368,15 @@ export class Relay {
       this.data.jb = {
         state: "running", step: 0, total: STAGES[mode].length,
         phase: "starting " + mode, ok: null, err: null, steps: [],
-        started: new Date().toISOString(), session, mode, current: null
+        started: new Date().toISOString(), session, mode, fw: firmware, current: null
       };
       await this.persist();
       return { ok: true };
     });
     if (!start.ok) return jsonResponse({ ok: false, why: start.error });
     await this.startStage(0, mode);
-    return jsonResponse({ ok: true, state: "running", from: 1, mode, total: STAGES[mode].length });
+    return jsonResponse({ ok: true, state: "running", from: 1, mode,
+      fw: firmware, total: STAGES[mode].length });
   }
 
   async receiveResult(raw) {
@@ -393,6 +424,7 @@ export class Relay {
       const entry = {
         session: registrySession,
         mode: (url.searchParams.get("mode") || "").slice(0, 32),
+        fw: url.searchParams.get("fw") === "14.02" ? "14.02" : "14.04",
         ua: (url.searchParams.get("ua") || "").slice(0, 300),
         ts: Date.now()
       };
@@ -412,6 +444,14 @@ export class Relay {
       }));
     }
     if (request.method === "GET" && route === "/cmd") return this.commandPoll();
+    if (request.method === "GET" && route === "/hb") {
+      return this.exclusive(async () => {
+        const now = Date.now();
+        this.data.lastPoll = now;
+        if (now - this.lastPollPersisted > 10000) await this.persist();
+        return jsonResponse({ ok: true, page_alive: true, ts: now });
+      });
+    }
     if (request.method === "GET" && route === "/out") {
       const since = Math.max(0, parseInt(url.searchParams.get("since") || "0", 10) || 0);
       return this.outPoll(since);
@@ -419,7 +459,8 @@ export class Relay {
     if (request.method === "GET" && route === "/jb") {
       const mode = (url.searchParams.get("mode") || "ps4hen").toLowerCase();
       const session = (url.searchParams.get("session") || "").slice(0, 128);
-      return this.begin(mode, session);
+      const fw = url.searchParams.get("fw") === "14.02" ? "14.02" : "14.04";
+      return this.begin(mode, session, fw);
     }
     if (request.method === "GET" && route === "/jbstat") {
       return this.exclusive(async () => {
@@ -478,6 +519,78 @@ export class Relay {
           this.lastLogPersisted = now;
         }
         return textResponse("ok");
+      });
+    }
+    if (request.method === "POST" && route === "/logbatch") {
+      let body;
+      try { body = JSON.parse(await request.text()); } catch (_) {
+        return jsonResponse({ ok: false, why: "invalid JSON" }, 400);
+      }
+      const items = Array.isArray(body && body.items) ? body.items.slice(0, 200) : [];
+      return this.exclusive(async () => {
+        for (const item of items) {
+          if (!item || typeof item !== "object") continue;
+          const tag = String(item.tag == null ? "" : item.tag).slice(0, 24);
+          const detail = String(item.detail == null ? "" : item.detail).slice(0, 1200);
+          this.append("log", tag.padEnd(24, " ").slice(0, 24) + " " + detail);
+        }
+        const now = Date.now();
+        if (now - this.lastLogPersisted > 1500) {
+          await this.persist();
+          this.lastLogPersisted = now;
+        }
+        return textResponse("ok");
+      });
+    }
+    if (request.method === "POST" && route === "/jbprogress") {
+      let body;
+      try { body = JSON.parse(await request.text()); } catch (_) {
+        return jsonResponse({ ok: false, why: "invalid JSON" }, 400);
+      }
+      if (!body || typeof body !== "object") {
+        return jsonResponse({ ok: false, why: "invalid progress payload" }, 400);
+      }
+      const sessionParam = (url.searchParams.get("session") || "").slice(0, 128);
+      return this.exclusive(async () => {
+        const jb = this.data.jb;
+        if (!jb || jb.session !== sessionParam) {
+          return jsonResponse({ ok: false, why: "session does not match the active run" }, 409);
+        }
+        if (jb.fw !== "14.02") {
+          return jsonResponse({ ok: false, why: "progress endpoint is only for firmware 14.02 runs" }, 409);
+        }
+        if (jb.state === "done" || jb.state === "failed") {
+          return jsonResponse({ ok: true, ignored: true, state: jb.state });
+        }
+        const state = String(body.state || "");
+        const phase = body.phase != null ? String(body.phase).slice(0, 160) : "";
+        if (state === "running") {
+          const step = Number.isFinite(+body.step)
+            ? Math.max(0, Math.min(jb.total || AFTERGLOW_TOTAL, Math.floor(+body.step)))
+            : jb.step;
+          if (step > (jb.step || 0)) {
+            jb.step = step;
+            if (phase) jb.phase = phase;
+          } else if (phase && step === jb.step) {
+            jb.phase = phase;
+          }
+        } else if (state === "done") {
+          jb.state = "done";
+          jb.ok = true;
+          jb.step = jb.total || AFTERGLOW_TOTAL;
+          jb.phase = phase || (jb.mode + " (14.02 Afterglow) lancé");
+          this.append("log", "JB-DONE  " + jb.mode + " (fw 14.02 Afterglow): " + jb.phase);
+        } else if (state === "failed") {
+          jb.state = "failed";
+          jb.ok = false;
+          jb.phase = phase || "failed";
+          jb.err = String(body.err || "Afterglow failed").slice(0, 500);
+          this.append("err", jb.err);
+        } else {
+          return jsonResponse({ ok: false, why: "unknown progress state" }, 400);
+        }
+        await this.persist();
+        return jsonResponse({ ok: true, state: jb.state, step: jb.step });
       });
     }
     return textResponse("not found", 404);

@@ -31,23 +31,33 @@
   #clear-cache{position:fixed;z-index:8;left:12px;bottom:12px;padding:8px 11px;border:1px solid #257746;border-radius:7px;background:rgba(0,16,8,.94);color:#8df5ad;font:11px Consolas,monospace;letter-spacing:1px}
   #clear-cache:hover,#clear-cache:focus{outline:2px solid #3388ff;outline-offset:2px;border-color:#3388ff}
   #clear-cache:disabled{opacity:.55}
+  #fw-picker{position:fixed;z-index:9;top:12px;right:12px;display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid #176d3a;border-radius:9px;background:rgba(0,16,8,.94);box-shadow:0 0 18px rgba(0,255,100,.1);color:#75a788;font:11px Consolas,monospace;letter-spacing:1.5px}
+  #fw-picker label{color:#8dffad}
+  #firmware{padding:5px 8px;border:1px solid #257746;border-radius:6px;background:#06321a;color:#d8ffe8;font:13px Consolas,monospace;letter-spacing:1px}
+  #firmware:hover,#firmware:focus{outline:2px solid #3388ff;outline-offset:2px;border-color:#3388ff}
+  #firmware:disabled{opacity:.5}
   #out{display:block!important;height:190px;overflow:auto;padding:10px 14px;color:#8dcba2;font:11px/1.55 Consolas,monospace;white-space:pre-wrap;direction:ltr;user-select:text}
   .logline{margin:0 0 4px;overflow-wrap:anywhere}.logline.local{color:#beffce}.logline.error{color:#ff9292}
   #success-pop{display:none;position:fixed;z-index:5;top:0;right:0;bottom:0;left:0;align-items:center;justify-content:center;background:rgba(0,8,4,.56);pointer-events:none}
   #success-pop.show{display:flex} #success-pop span{padding:22px 34px;border:2px solid #40ff75;border-radius:14px;background:rgba(0,20,8,.92);color:#63ff88;font:bold 42px/1 Arial,sans-serif;letter-spacing:7px;text-shadow:0 0 12px #16ff58,0 0 30px #16ff58;box-shadow:0 0 34px rgba(0,255,80,.55);animation:pop-in .22s ease-out}
   .mode.bad{border-color:#ff4f5e;color:#ffc0c4}.mode.done{border-color:#50ff80}
   @keyframes pop-in{from{transform:scale(.72);opacity:.2}to{transform:scale(1);opacity:1}}
-  @media(max-width:560px){main{padding:18px 14px}h1{font-size:27px}.modes{gap:9px}.mode{min-height:90px;flex-basis:100%;max-width:none;padding:13px 15px}#out{height:155px}}
+  @media(max-width:560px){main{padding:18px 14px}h1{font-size:27px}.modes{gap:9px}.mode{min-height:90px;flex-basis:100%;max-width:none;padding:13px 15px}#out{height:155px}#fw-picker{top:8px;right:8px;padding:5px 8px;gap:5px}}
 </style>
 </head>
 <body>
 <canvas id="matrix"></canvas><div id="state"></div>
+<div id="fw-picker"><label for="firmware">FIRMWARE</label><select id="firmware" aria-label="Firmware de la console"><option value="14.04" selected>14.04</option><option value="14.02">14.02</option></select></div>
 <script>
 (function(){
   var isPages = location.hostname === "grondines.github.io";
   var base = isPages ? "https://grondines-hen-relay.1404hen.workers.dev" : "";
   var session = (+new Date()).toString(36) + "-" + Math.random().toString(36).slice(2)
     + Math.random().toString(36).slice(2);
+  var fwm = /[?&]fw=(14\.02|14\.04)(?:&|$)/.exec(location.search || "");
+  var fw = fwm ? fwm[1] : "14.04";
+  window.__GRONDINES_FW = fw;
+  if (document.body) document.body.setAttribute("data-fw", fw);
   window.__GRONDINES_API_BASE = base;
   window.__GRONDINES_SESSION = session;
   window.__GRONDINES_API_URL = function(path){
@@ -60,11 +70,11 @@
 })();
 </script>
 <main>
-  <header><div class="eyebrow">GRONDINES</div><h1>PS4 HEN</h1><p class="sub">FIRMWARE 14.04 · JOURNAL DE CHARGEMENT EN DIRECT</p></header>
+  <header><div class="eyebrow">GRONDINES</div><h1>PS4 HEN</h1><p id="fw-sub" class="sub">FIRMWARE 14.04 · JOURNAL DE CHARGEMENT EN DIRECT</p></header>
   <section class="modes" aria-label="Choisir le HEN">
-    <button id="mode-ps4" class="mode selected" disabled><strong>PS4 HEN</strong><small>PAYLOAD 14.04</small></button>
-    <button id="mode-goldhen" class="mode" disabled><strong>GOLDHEN</strong><small>2.4b19 · FW 14.04</small></button>
-    <button id="mode-nexhen" class="mode" disabled><strong>NEXHEN</strong><small>PS4 1.10 · FW 14.04</small></button>
+    <button id="mode-ps4" class="mode selected" disabled><strong>PS4 HEN</strong><small data-1404="PAYLOAD 14.04" data-1402="AFTERGLOW · FW 14.02">PAYLOAD 14.04</small></button>
+    <button id="mode-goldhen" class="mode" disabled><strong>GOLDHEN</strong><small data-1404="2.4b19 · FW 14.04" data-1402="GOLDHEN · FW 14.02">2.4b19 · FW 14.04</small></button>
+    <button id="mode-nexhen" class="mode" disabled><strong>NEXHEN</strong><small data-1404="PS4 1.10 · FW 14.04" data-1402="NEXHEN 1.10 · FW 14.02">PS4 1.10 · FW 14.04</small></button>
   </section>
   <div id="rail"><div id="fill"></div></div><div id="gostat">EN ATTENTE DU NAVIGATEUR PS4</div>
   <section class="logbox"><div class="loghead"><span>JOURNAL SYSTÈME</span><span id="connection">CONNEXION…</span></div><div id="out" role="log" aria-live="polite"></div></section>
@@ -97,6 +107,7 @@
    old 14.02 page invented it for its own redirect, which is why there is no
    redirect here at all.) */
 (function(){
+  if (window.__GRONDINES_FW !== "14.04") return;
   var Q = "h1=1&repl=1&verbose=1&slots=5000000&primattempts=3";
   var BARE = location.pathname;
   function set(q){
@@ -114,8 +125,23 @@
   window.addEventListener("pageshow",function(e){if(e.persisted)location.reload();});
   var out=document.getElementById("out"),conn=document.getElementById("connection"),seq=0;
   var mps4=document.getElementById("mode-ps4"),mgold=document.getElementById("mode-goldhen"),mnex=document.getElementById("mode-nexhen"),buttons=[mps4,mgold,mnex];
+  var FW=window.__GRONDINES_FW==="14.02"?"14.02":"14.04";
+  var fwSel=document.getElementById("firmware");
   var pageSession=window.__GRONDINES_SESSION;
   var successPop=document.getElementById("success-pop"),flashTimer=null,flashIndex=0;
+  if(fwSel)fwSel.value=FW;
+  function applyFirmwareUI(){
+    var is02=FW==="14.02";
+    document.title="GRONDINES // FW "+FW;
+    var sub=document.getElementById("fw-sub");
+    if(sub)sub.textContent="FIRMWARE "+FW+(is02?" · AFTERGLOW":"")+" · JOURNAL DE CHARGEMENT EN DIRECT";
+    var list=[mps4,mgold,mnex];
+    for(var i=0;i<list.length;i++){
+      var el=list[i].getElementsByTagName("small")[0];
+      if(el)el.textContent=el.getAttribute(is02?"data-1402":"data-1404");
+    }
+  }
+  applyFirmwareUI();
   function celebrate(){var colors=["#00ff4c","#ffe600","#ff2638","#2185ff","#b52dff"];
     successPop.className="show";if(flashTimer)clearInterval(flashTimer);flashIndex=0;
     flashTimer=setInterval(function(){var color=colors[flashIndex%colors.length];
@@ -149,22 +175,50 @@
   });
   stream();
 
-  function setButtonsDisabled(value){for(var i=0;i<buttons.length;i++)buttons[i].disabled=value;}
+  function setButtonsDisabled(value){for(var i=0;i<buttons.length;i++)buttons[i].disabled=value;if(fwSel)fwSel.disabled=value;}
+  if(fwSel)fwSel.onchange=function(){
+    if(window.__henBusy||pressed){fwSel.value=FW;return;}
+    var next=fwSel.value==="14.02"?"14.02":"14.04";
+    if(next===FW)return;
+    location.href=location.pathname+(next==="14.02"?"?fw=14.02":"")+location.hash;
+  };
+  function runLabel(mode){
+    if(FW==="14.02"){
+      return mode==="nexhen"?"NexHEN 14.02 (Afterglow)":(mode==="goldhen"?"GoldHEN 14.02 (Afterglow)":"PS4 HEN 14.02 (Afterglow)");
+    }
+    return mode==="nexhen"?"NexHEN PS4 1.10":(mode==="goldhen"?"GoldHEN 2.4b19":"PS4 HEN 14.04");
+  }
+  var pollTimer=null;
   function start(mode,button){if(!armed||pressed)return;pressed=true;window.__henBusy=true;active=button;setButtonsDisabled(true);
+    var label=runLabel(mode),finished=false;
+    function stopPoll(){if(pollTimer){clearInterval(pollTimer);pollTimer=null;}}
+    function finish(ok,detail){
+      if(finished)return;finished=true;stopPoll();window.__henBusy=false;
+      if(ok){f.className="done";f.style.width="100%";button.className="mode selected done";button.getElementsByTagName("small")[0].textContent="CHARGÉ";s.className="ok";s.textContent=label+" chargé.";addLine("Séquence terminée : "+label,"local");celebrate();}
+      else{f.className="bad";button.className="mode bad";button.getElementsByTagName("small")[0].textContent="ARRÊTÉ";s.className="bad";s.textContent="Restart your console — "+(detail||"stopped");addLine("Séquence arrêtée : "+s.textContent,"error");}
+    }
     mps4.className=mode==="ps4hen"?"mode selected":"mode";
     mgold.className=mode==="goldhen"?"mode selected":"mode";
     mnex.className=mode==="nexhen"?"mode selected":"mode";
-    var label=mode==="nexhen"?"NexHEN PS4 1.10":(mode==="goldhen"?"GoldHEN 2.4b19":"PS4 HEN 14.04");
     addLine("Demande reçue : "+label+".","local");s.className="";s.textContent="CHARGEMENT : "+label;
     button.getElementsByTagName("small")[0].textContent="DÉMARRAGE…";
-    get("/jb?mode="+encodeURIComponent(mode),function(st,j){
-      if(!j||!j.ok){window.__henBusy=false;pressed=false;button.className="mode bad";s.className="bad";s.textContent="Restart your console — "+((j&&j.why)||("http "+st));addLine("Démarrage refusé : "+s.textContent,"error");return;}
-      var poll=setInterval(function(){get("/jbstat",function(st2,k){if(!k)return;var tot=k.total||7;
+    var jbUrl="/jb?mode="+encodeURIComponent(mode)+(FW==="14.02"?"&fw=14.02":"");
+    get(jbUrl,function(st,j){
+      if(!j||!j.ok){window.__henBusy=false;pressed=false;applyFirmwareUI();setButtonsDisabled(false);button.className="mode bad";s.className="bad";s.textContent="Restart your console — "+((j&&j.why)||("http "+st));addLine("Démarrage refusé : "+s.textContent,"error");return;}
+      if(FW==="14.02"&&typeof window.__grondinesRunAfterglow!=="function"){
+        finish(false,"module Afterglow non chargé");
+        addLine("Module Afterglow indisponible : "+(window.__grondinesAfterglowError||"script non chargé"),"error");return;
+      }
+      if(FW==="14.02")window.__grondinesClientOutcome=function(ok,detail){finish(!!ok,ok?"":(detail||"Afterglow failed"));};
+      pollTimer=setInterval(function(){get("/jbstat",function(st2,k){if(!k)return;var tot=k.total||(FW==="14.02"?5:7);
         f.style.width=Math.round((k.step||0)/tot*100)+"%";
         if(k.state==="running"){button.getElementsByTagName("small")[0].textContent="ÉTAPE "+(k.step||0)+" / "+tot;s.textContent=k.phase||"";}
-        else if(k.state==="done"){clearInterval(poll);window.__henBusy=false;f.className="done";f.style.width="100%";button.className="mode selected done";button.getElementsByTagName("small")[0].textContent="CHARGÉ";s.className="ok";s.textContent=label+" chargé.";addLine("Séquence terminée : "+label,"local");celebrate();}
-        else if(k.state==="failed"){clearInterval(poll);window.__henBusy=false;f.className="bad";button.className="mode bad";button.getElementsByTagName("small")[0].textContent="ARRÊTÉ";s.className="bad";s.textContent="Restart your console — "+(k.err||"stopped");addLine("Séquence arrêtée : "+s.textContent,"error");}
+        else if(k.state==="done"){finish(true,"");}
+        else if(k.state==="failed"){finish(false,k.err||"stopped");}
       });},1000);
+      if(FW==="14.02"){
+        try{window.__grondinesRunAfterglow(mode);}catch(e){finish(false,(e&&e.message)||String(e));}
+      }
     });
   }
   mps4.onclick=function(){start("ps4hen",mps4);};
@@ -181,31 +235,73 @@
     Promise.all(jobs).then(function(){var u=new URL(location.href);u.searchParams.set("clearCache",String(+new Date()));location.replace(u.pathname+u.search+u.hash);},function(){var u=new URL(location.href);u.searchParams.set("clearCache",String(+new Date()));location.replace(u.pathname+u.search+u.hash);});
   };
 
-  /* ARMING. Not pressable until the console's own REPL is long-polling
-     GET /cmd -- that is what executes the stages, so arming on anything
-     else would queue work nothing is listening for. */
-  var waited=0,arm=setInterval(function(){
-    waited+=1000;
-    get("/jbstat",function(st,j){
-      if(j&&j.page_alive&&!armed&&!pressed){
-        armed=true;clearInterval(arm);
-        if(window.__cleanBar)window.__cleanBar();   /* settings are read; tidy up */
+  /* ARMING. On 14.04, not pressable until the console's own REPL is
+     long-polling GET /cmd -- that is what executes the stages, so arming on
+     anything else would queue work nothing is listening for. On 14.02 the
+     bridge runs locally after a button press; heartbeat GET /hb keeps this
+     page alive for the relay, and buttons arm once both the relay answered
+     and the Afterglow bridge module is loaded. */
+  if(FW==="14.02"){
+    var waited02=0,hbOk=false,hbTimer=null,waited02Timer=null;
+    function maybeArm02(){
+      if(hbOk&&window.__grondinesAfterglowReady===true&&!armed&&!pressed){
+        armed=true;
+        if(waited02Timer){clearInterval(waited02Timer);waited02Timer=null;}
         setButtonsDisabled(false);s.textContent="CHOISIS UN MODE POUR DÉMARRER";
       }
-    });
-    if(waited>240000&&!armed){
-      clearInterval(arm);s.className="bad";
-      s.textContent="Restart your console — exploit page did not become ready";
     }
-  },1000);
+    function ping02(){
+      get("/hb?fw=14.02",function(st,j){
+        if(j&&j.ok){hbOk=true;maybeArm02();}
+      });
+    }
+    ping02();
+    hbTimer=setInterval(ping02,5000);
+    window.addEventListener("grondines-afterglow-ready",function(){
+      if(window.__grondinesAfterglowReady){maybeArm02();}
+      else if(!armed&&!pressed){s.className="bad";s.textContent="Recharge la page — module Afterglow non chargé";addLine("Module Afterglow indisponible : "+(window.__grondinesAfterglowError||"erreur réseau"),"error");}
+    });
+    waited02Timer=setInterval(function(){
+      if(armed||pressed){clearInterval(waited02Timer);waited02Timer=null;return;}
+      waited02+=1000;
+      if(waited02>240000){
+        clearInterval(waited02Timer);waited02Timer=null;
+        if(hbTimer){clearInterval(hbTimer);hbTimer=null;}
+        if(!armed){s.className="bad";s.textContent="Restart your console — page non connectée au relais";}
+      }
+    },1000);
+  }else{
+    var waited=0,arm=setInterval(function(){
+      waited+=1000;
+      get("/jbstat",function(st,j){
+        if(j&&j.page_alive&&!armed&&!pressed){
+          armed=true;clearInterval(arm);
+          if(window.__cleanBar)window.__cleanBar();   /* settings are read; tidy up */
+          setButtonsDisabled(false);s.textContent="CHOISIS UN MODE POUR DÉMARRER";
+        }
+      });
+      if(waited>240000&&!armed){
+        clearInterval(arm);s.className="bad";
+        s.textContent="Restart your console — exploit page did not become ready";
+      }
+    },1000);
+  }
 })();
 </script>
 
 <script>
 (function(){
+  var fw=window.__GRONDINES_FW||"14.04";
   var m=document.createElement("script");m.type="module";
   var b=new URLSearchParams(location.search).get("clearCache");
-  m.src="./chain_afunix.js?v=fw1404-jb4"+(b?"&b="+encodeURIComponent(b):"");document.body.appendChild(m);
+  if(fw==="14.02"){
+    m.src="./afterglow_grondines.js?v=fw1402-ag1"+(b?"&b="+encodeURIComponent(b):"");
+    m.onload=function(){window.__grondinesAfterglowReady=true;try{window.dispatchEvent(new Event("grondines-afterglow-ready"));}catch(e){}};
+    m.onerror=function(){window.__grondinesAfterglowReady=false;window.__grondinesAfterglowError="module load failed";try{window.dispatchEvent(new Event("grondines-afterglow-ready"));}catch(e){}};
+  }else{
+    m.src="./chain_afunix.js?v=fw1404-jb4"+(b?"&b="+encodeURIComponent(b):"");
+  }
+  document.body.appendChild(m);
 })();
 </script>
 </body>
