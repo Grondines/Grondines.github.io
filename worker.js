@@ -4,6 +4,12 @@ const COMMAND_WAIT_MS = 25000;
 const FEED_WAIT_MS = 20000;
 const AFTERGLOW_TOTAL = 5;
 const AFTERGLOW_MODES = new Set(["ps4hen", "goldhen", "nexhen"]);
+const KEX_TOTAL = 100;
+const KEX_MODES = new Set(["goldhen"]);
+
+function firmwareValue(raw) {
+  return raw === "14.02" || raw === "14.05" ? raw : "14.04";
+}
 
 const STAGES = {
   ps4hen: [
@@ -113,7 +119,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/health") {
       return cors(jsonResponse({ ok: true, service: "grondines-hen-relay",
-        transport: "durable-object", version: "relay-3" }));
+        transport: "durable-object", version: "relay-4-fw1405" }));
     }
     if (request.method === "GET" && safeRoute(request) === "/sessions") {
       try {
@@ -132,7 +138,7 @@ export default {
         try {
           const mode = (url.searchParams.get("mode") || "").slice(0, 32);
           const ua = (request.headers.get("User-Agent") || "").slice(0, 300);
-          const fw = url.searchParams.get("fw") === "14.02" ? "14.02" : "14.04";
+          const fw = firmwareValue(url.searchParams.get("fw"));
           const target = "https://registry/record?session=" + encodeURIComponent(session)
             + "&mode=" + encodeURIComponent(mode) + "&fw=" + encodeURIComponent(fw)
             + "&ua=" + encodeURIComponent(ua);
@@ -330,7 +336,7 @@ export class Relay {
   }
 
   async begin(mode, session, fw) {
-    const firmware = fw === "14.02" ? "14.02" : "14.04";
+    const firmware = firmwareValue(fw);
     if (firmware === "14.02") {
       if (!AFTERGLOW_MODES.has(mode)) {
         return jsonResponse({ ok: false, why: "unknown or unavailable HEN mode" });
@@ -355,6 +361,30 @@ export class Relay {
       if (!start.ok) return jsonResponse({ ok: false, why: start.error });
       return jsonResponse({ ok: true, state: "running", fw: firmware, mode,
         total: AFTERGLOW_TOTAL, from: 1 });
+    }
+    if (firmware === "14.05") {
+      if (!KEX_MODES.has(mode)) {
+        return jsonResponse({ ok: false, why: "unknown or unavailable HEN mode" });
+      }
+      const start = await this.exclusive(async () => {
+        const alive = this.data.lastPoll && Date.now() - this.data.lastPoll < 32000;
+        if (!alive) return { error: "PS4 page is not connected; reload it and wait for the button" };
+        if (this.data.jb.state === "running") return { error: "already running" };
+        if (this.data.jb.state === "done" && this.data.jb.session === session) return { error: "already done" };
+        if (this.data.jb.state === "failed" || this.data.jb.state === "done") {
+          this.append("log", "JB-RESET  new run after previous " + this.data.jb.state);
+        }
+        this.data.jb = {
+          state: "running", step: 0, total: KEX_TOTAL,
+          phase: "démarrage GoldHEN 14.05", ok: null, err: null, steps: [],
+          started: new Date().toISOString(), session, mode, fw: firmware, current: null
+        };
+        await this.persist();
+        return { ok: true };
+      });
+      if (!start.ok) return jsonResponse({ ok: false, why: start.error });
+      return jsonResponse({ ok: true, state: "running", fw: firmware, mode,
+        total: KEX_TOTAL, from: 1 });
     }
     if (!STAGES[mode]) return jsonResponse({ ok: false, why: "unknown or unavailable HEN mode" });
     const start = await this.exclusive(async () => {
@@ -424,7 +454,7 @@ export class Relay {
       const entry = {
         session: registrySession,
         mode: (url.searchParams.get("mode") || "").slice(0, 32),
-        fw: url.searchParams.get("fw") === "14.02" ? "14.02" : "14.04",
+        fw: firmwareValue(url.searchParams.get("fw")),
         ua: (url.searchParams.get("ua") || "").slice(0, 300),
         ts: Date.now()
       };
@@ -459,7 +489,7 @@ export class Relay {
     if (request.method === "GET" && route === "/jb") {
       const mode = (url.searchParams.get("mode") || "ps4hen").toLowerCase();
       const session = (url.searchParams.get("session") || "").slice(0, 128);
-      const fw = url.searchParams.get("fw") === "14.02" ? "14.02" : "14.04";
+      const fw = firmwareValue(url.searchParams.get("fw"));
       return this.begin(mode, session, fw);
     }
     if (request.method === "GET" && route === "/jbstat") {
@@ -556,8 +586,8 @@ export class Relay {
         if (!jb || jb.session !== sessionParam) {
           return jsonResponse({ ok: false, why: "session does not match the active run" }, 409);
         }
-        if (jb.fw !== "14.02") {
-          return jsonResponse({ ok: false, why: "progress endpoint is only for firmware 14.02 runs" }, 409);
+        if (jb.fw !== "14.02" && jb.fw !== "14.05") {
+          return jsonResponse({ ok: false, why: "progress endpoint is only for 14.02 or 14.05 runs" }, 409);
         }
         if (jb.state === "done" || jb.state === "failed") {
           return jsonResponse({ ok: true, ignored: true, state: jb.state });
@@ -566,25 +596,28 @@ export class Relay {
         const phase = body.phase != null ? String(body.phase).slice(0, 160) : "";
         if (state === "running") {
           const step = Number.isFinite(+body.step)
-            ? Math.max(0, Math.min(jb.total || AFTERGLOW_TOTAL, Math.floor(+body.step)))
+            ? Math.max(0, Math.min(jb.total || (jb.fw === "14.05" ? KEX_TOTAL : AFTERGLOW_TOTAL), Math.floor(+body.step)))
             : jb.step;
           if (step > (jb.step || 0)) {
             jb.step = step;
             if (phase) jb.phase = phase;
+          } else if (jb.fw === "14.05" && step === 0 && /tentative/i.test(phase)) {
+            jb.step = 0;
+            jb.phase = phase;
           } else if (phase && step === jb.step) {
             jb.phase = phase;
           }
         } else if (state === "done") {
           jb.state = "done";
           jb.ok = true;
-          jb.step = jb.total || AFTERGLOW_TOTAL;
-          jb.phase = phase || (jb.mode + " (14.02 Afterglow) lancé");
-          this.append("log", "JB-DONE  " + jb.mode + " (fw 14.02 Afterglow): " + jb.phase);
+          jb.step = jb.total || (jb.fw === "14.05" ? KEX_TOTAL : AFTERGLOW_TOTAL);
+          jb.phase = phase || (jb.fw === "14.05" ? "GoldHEN 14.05 lancé" : jb.mode + " (14.02 Afterglow) lancé");
+          this.append("log", "JB-DONE  " + jb.mode + " (fw " + jb.fw + "): " + jb.phase);
         } else if (state === "failed") {
           jb.state = "failed";
           jb.ok = false;
           jb.phase = phase || "failed";
-          jb.err = String(body.err || "Afterglow failed").slice(0, 500);
+          jb.err = String(body.err || (jb.fw === "14.05" ? "GoldHEN 14.05 failed" : "Afterglow failed")).slice(0, 500);
           this.append("err", jb.err);
         } else {
           return jsonResponse({ ok: false, why: "unknown progress state" }, 400);

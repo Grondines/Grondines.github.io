@@ -47,15 +47,16 @@
 </head>
 <body>
 <canvas id="matrix"></canvas><div id="state"></div>
-<div id="fw-picker"><label for="firmware">FIRMWARE</label><select id="firmware" aria-label="Firmware de la console"><option value="14.04" selected>14.04</option><option value="14.02">14.02</option></select></div>
+<div id="fw-picker"><label for="firmware">FIRMWARE</label><select id="firmware" aria-label="Firmware de la console"><option value="14.04" selected>14.04</option><option value="14.02">14.02</option><option value="14.05">14.05</option></select></div>
 <script>
 (function(){
   var isPages = location.hostname === "grondines.github.io";
   var base = isPages ? "https://grondines-hen-relay.1404hen.workers.dev" : "";
   var session = (+new Date()).toString(36) + "-" + Math.random().toString(36).slice(2)
     + Math.random().toString(36).slice(2);
-  var fwm = /[?&]fw=(14\.02|14\.04)(?:&|$)/.exec(location.search || "");
+  var fwm = /[?&]fw=(14\.02|14\.04|14\.05)(?:&|$)/.exec(location.search || "");
   var fw = fwm ? fwm[1] : "14.04";
+  if (fw === "14.05") location.replace("/1405/");
   window.__GRONDINES_FW = fw;
   if (document.body) document.body.setAttribute("data-fw", fw);
   window.__GRONDINES_API_BASE = base;
@@ -178,6 +179,7 @@
   function setButtonsDisabled(value){for(var i=0;i<buttons.length;i++)buttons[i].disabled=value;if(fwSel)fwSel.disabled=value;}
   if(fwSel)fwSel.onchange=function(){
     if(window.__henBusy||pressed){fwSel.value=FW;return;}
+    if(fwSel.value==="14.05"){location.href="/1405/";return;}
     var next=fwSel.value==="14.02"?"14.02":"14.04";
     if(next===FW)return;
     location.href=location.pathname+(next==="14.02"?"?fw=14.02":"")+location.hash;
