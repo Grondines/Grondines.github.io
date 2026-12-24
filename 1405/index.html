@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" manifest="cache.appcache">
+<html lang="fr" manifest="cache.appcache?rev=20261224-ui2">
 <head>
 <!-- © THE GAMING MASTER (THE GAMING MASTER). All rights reserved. -->
 <meta charset="utf-8">
@@ -332,6 +332,7 @@ body{
 /* Interface partagée avec les pages 14.02 et 14.04. */
 html{background:#020906}
 body{display:block;min-height:100vh;padding:0;overflow-x:hidden;background:radial-gradient(ellipse at 50% 0,#07331d 0,#03130b 48%,#020705 100%);color:#d8ffe8;font:16px/1.5 Arial,sans-serif}
+#matrix{position:fixed;top:0;right:0;bottom:0;left:0;z-index:0;width:100%;height:100%;opacity:.22;pointer-events:none}
 .fx{display:none}
 .shell{max-width:920px;margin:0 auto;padding:28px 24px 34px}
 .panel{padding:0;border:0;border-radius:0;background:none;box-shadow:none;animation:none;-webkit-animation:none}
@@ -364,6 +365,7 @@ h1{margin:5px 0;color:#caffd9;font-size:34px;letter-spacing:3px;text-shadow:0 0 
 </style>
 </head>
 <body>
+<canvas id="matrix" aria-hidden="true"></canvas>
 <div id="fw-picker"><label for="firmware">FIRMWARE</label><select id="firmware" aria-label="Firmware de la console"><option value="14.04">14.04</option><option value="14.02">14.02</option><option value="14.05" selected>14.05</option></select></div>
 <div class="shell">
   <div class="panel">
@@ -386,6 +388,13 @@ h1{margin:5px 0;color:#caffd9;font-size:34px;letter-spacing:3px;text-shadow:0 0 
   </div>
 </div>
 <div id="msg" style="display:none"></div>
+<script>
+(function(){var c=document.getElementById("matrix"),x=c.getContext("2d"),w=0,h=0,drops=[],font=14,matrixColor="#27d96b";
+ function size(){w=c.width=window.innerWidth;h=c.height=window.innerHeight;drops=[];for(var i=0;i<Math.ceil(w/font);i++)drops[i]=Math.random()*-80;}
+ function draw(){if(window.__started)return;x.fillStyle="rgba(0,8,4,.12)";x.fillRect(0,0,w,h);x.fillStyle=matrixColor;x.font=font+"px monospace";
+  for(var i=0;i<drops.length;i++){var t=String.fromCharCode(0x30a0+Math.random()*96);x.fillText(t,i*font,drops[i]*font);if(drops[i]*font>h&&Math.random()>.975)drops[i]=0;drops[i]+=.45;}window.requestAnimationFrame(draw);}
+ window.addEventListener("resize",size,false);size();draw();})();
+</script>
 <script>
 var __PMAP={"X1408S-IFRAME":2,"X1408S-FONT":4,"X1408S-FACE2":6,"X1408S-S1":8,"X1408S-HIT":9,"X1408S-WARM":10,"X1408S-FREED":11,"X1408S-STR":12,"X1408S-ACC":13,"X1408S-VT":14,"X1408S-VTAB":15,"X1408S-SLOTS":16,"X1408S-CANDS":17,"X1408S-FOUND":18,"X1408S-BASE64":19,"X1408S-VER":20,"X1408S-PRE":21,"X1408S-CF":22,"X1408S-PTR":23,"X1408S-PATCH1":24,"X1408S-API":25,"X1408S-TEST":26,"X1408S-GOLDFETCH":30,"X1408S-DCE-OPEN":32,"X1408S-DCE-CREATE":33,"X1408S-DCE-DELETE":34,"X1408S-START":36,"X1408S-WENTER":38,"X1408S-G-T0":40,"X1408S-WORKER-SPAWNED":42,"X1408S-WORKER-PING":44,"X1408S-WORKER-INIT":46,"X1408S-MC-ENUM":48,"X1408S-SCANSOCK":50,"X1408S-SKIP":51,"X1408S-SCAN":52,"X1408S-WORKER-D":54,"X1408S-WORKER-WALK0":55,"X1408S-WORKER-WALK1":56,"X1408S-WORKER-SETUP":57,"X1408S-WORKER-ARW":58,"X1408S-R9":59,"X1408S-G5A":60,"X1408S-SCAN4":61,"X1408S-RIG":64,"X1408S-W1-READY":66,"X1408S-INIT":67,"X1408S-RIG-WALK":68,"X1408S-RIG-ARW":69,"X1408S-W2-READY":72,"X1408S-PSPAWN-DONE":78,"X1408S-MC-FOUND":82,"X1408S-PARKSREADY":86,"X1408S-PARKS":90,"X1408S-SETUP":93,"X1408S-WIN":96,"X1408S-CHAIN":97,"X1408S-DONE":100,"X1408S-RETRY":0,"X1408S-NOWIN":0};
 var __lastP=-1;
@@ -2197,7 +2206,7 @@ document.getElementById("b").onclick=__go;
     if (!log) return;
     var row = document.createElement("div");
     row.textContent = "OFFLINE CACHE  " + message;
-    row.style.cssText = "color:#b9a0d8;font-size:10px;line-height:1.5;word-break:break-word";
+    row.style.cssText = "color:#75a788;font-size:10px;line-height:1.5;word-break:break-word";
     log.appendChild(row);
   }
   appCache.addEventListener("cached", function () {
@@ -2206,6 +2215,7 @@ document.getElementById("b").onclick=__go;
   appCache.addEventListener("updateready", function () {
     try { appCache.swapCache(); } catch (e) {}
     note("UPDATED — cached version is ready.");
+    if (!window.__started) setTimeout(function () { location.reload(); }, 50);
   }, false);
   appCache.addEventListener("obsolete", function () {
     note("Manifest is obsolete; reload while online.");
