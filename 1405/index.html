@@ -328,58 +328,61 @@ body{
   #btn-hen{letter-spacing:.04em}
   #payload-select{flex:1 0 100%;order:-1;margin:0 6px 10px;font-size:11px}
 }
+
+/* Interface partagée avec les pages 14.02 et 14.04. */
+html{background:#020906}
+body{display:block;min-height:100vh;padding:0;overflow-x:hidden;background:radial-gradient(ellipse at 50% 0,#07331d 0,#03130b 48%,#020705 100%);color:#d8ffe8;font:16px/1.5 Arial,sans-serif}
+.fx{display:none}
+.shell{max-width:920px;margin:0 auto;padding:28px 24px 34px}
+.panel{padding:0;border:0;border-radius:0;background:none;box-shadow:none;animation:none;-webkit-animation:none}
+.panel::before{display:none}
+.interface-header{text-align:center;margin:4px 0 25px}
+.eyebrow{color:#45d879;font:12px Consolas,monospace;letter-spacing:4px}
+h1{margin:5px 0;color:#caffd9;font-size:34px;letter-spacing:3px;text-shadow:0 0 18px #13ba5d}
+.brand-sub{margin:0;color:#75a788;font:13px Consolas,monospace;letter-spacing:1px}
+.modes{display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
+.mode{display:block;flex:1 1 220px;max-width:280px;min-height:118px;margin:8px;padding:18px 16px;border:1px solid #176d3a;border-radius:12px;background:linear-gradient(145deg,rgba(7,35,20,.94),rgba(2,13,8,.96));color:#b6f8ca;text-align:left;box-shadow:0 0 18px rgba(0,255,100,.08);transition:transform .18s,border-color .18s,box-shadow .18s}
+.mode:hover,.mode:focus{outline:3px solid #3388ff;outline-offset:2px;transform:translateY(-3px);border-color:#3388ff;box-shadow:0 0 24px rgba(45,130,255,.35)}
+.mode[disabled]{opacity:.42}.mode strong{display:block;font-size:21px;letter-spacing:1px}.mode small{display:block;margin-top:6px;color:#74a989;font:11px Consolas,monospace}
+#b{position:relative;display:block;flex:1 1 220px;max-width:280px;min-height:118px;margin:8px;padding:18px 16px;overflow:hidden;border:1px solid #176d3a;border-radius:12px;background:linear-gradient(145deg,rgba(7,35,20,.94),rgba(2,13,8,.96));color:#b6f8ca;text-align:left;font:16px/1.5 Arial,sans-serif;letter-spacing:normal;box-shadow:0 0 18px rgba(0,255,100,.08);transition:transform .18s,border-color .18s,box-shadow .18s;cursor:pointer;-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent}
+#b:hover,#b:focus{outline:3px solid #3388ff;outline-offset:2px;transform:translateY(-3px);border-color:#3388ff;box-shadow:0 0 24px rgba(45,130,255,.35)}
+#b:disabled{cursor:default;opacity:.42}#b.off{opacity:.42}#b::before{display:none}
+#bar{height:5px;margin-top:15px;background:#0c2415;border-radius:4px;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:#39ec79;transition:width .3s;box-shadow:none}
+#bar.ok i{background:#8dffb2}#bar.bad i{background:#ff6969}
+.st{display:block;min-height:22px;margin:10px 0 18px;padding:0;border:0;border-radius:0;background:none;color:#75a788;font:12px Consolas,monospace;text-align:center;letter-spacing:0}
+.st.ok{color:#6dff9b;box-shadow:none}.st.bad{color:#ff8585}.st.run{color:#ffd479}
+.logbox{border:1px solid #14572e;border-radius:10px;background:rgba(0,8,4,.88);overflow:hidden;box-shadow:0 0 24px rgba(0,255,100,.08)}
+.loghead{padding:10px 14px;border-bottom:1px solid #14572e;color:#8dffad;font:12px Consolas,monospace;letter-spacing:2px}
+#log{display:block;height:190px;min-height:0;max-height:none;margin:0;overflow:auto;padding:10px 14px;border:0;border-radius:0;background:transparent;box-shadow:none;color:#8dcba2;font:11px/1.55 Consolas,monospace;white-space:pre-wrap;word-break:normal;user-select:text}
+#log>div{margin:0 0 4px;overflow-wrap:anywhere}#log .ok{color:#beffce}#log .bad{color:#ff9292}#log .warn{color:#ffd479}#log .dim{color:#8dcba2}
+#fw-picker{border-color:#176d3a;background:rgba(0,16,8,.94);box-shadow:0 0 18px rgba(0,255,100,.1);color:#75a788}
+#fw-picker label{color:#8dffad}
+#firmware{border-color:#257746;background:#06321a;color:#d8ffe8}
+#firmware:focus{outline:2px solid #3388ff;outline-offset:2px}
+@media(max-width:560px){.shell{padding:18px 14px}h1{font-size:27px}.modes{gap:9px}.mode{min-height:90px;flex-basis:100%;max-width:none;padding:13px 15px}#log{height:155px}#fw-picker{top:8px;right:8px;padding:5px 8px;gap:5px}}
 </style>
 </head>
 <body>
 <div id="fw-picker"><label for="firmware">FIRMWARE</label><select id="firmware" aria-label="Firmware de la console"><option value="14.04">14.04</option><option value="14.02">14.02</option><option value="14.05" selected>14.05</option></select></div>
-<div class="fx" aria-hidden="true">
-  <div class="glow glow-a"></div>
-  <div class="glow glow-b"></div>
-  <div id="cache"></div>
-  <svg class="lightning" viewBox="0 0 1600 900" preserveAspectRatio="none" focusable="false">
-    <g class="bolt b1">
-      <path class="bolt-halo" d="M 35 -25 L 195 150 L 145 165 L 300 350 L 245 360 L 385 585 L 320 570 L 455 925 M 195 150 L 95 300 L 145 290 L 55 470 M 300 350 L 430 405 L 380 425 L 490 535"/>
-      <path class="bolt-core" d="M 35 -25 L 195 150 L 145 165 L 300 350 L 245 360 L 385 585 L 320 570 L 455 925 M 195 150 L 95 300 L 145 290 L 55 470 M 300 350 L 430 405 L 380 425 L 490 535"/>
-    </g>
-    <g class="bolt b2">
-      <path class="bolt-halo" d="M 1570 -20 L 1415 155 L 1465 170 L 1310 365 L 1365 375 L 1215 595 L 1275 605 L 1135 925 M 1415 155 L 1520 295 L 1465 290 L 1555 450 M 1310 365 L 1185 430 L 1240 445 L 1110 570"/>
-      <path class="bolt-core" d="M 1570 -20 L 1415 155 L 1465 170 L 1310 365 L 1365 375 L 1215 595 L 1275 605 L 1135 925 M 1415 155 L 1520 295 L 1465 290 L 1555 450 M 1310 365 L 1185 430 L 1240 445 L 1110 570"/>
-    </g>
-    <g class="bolt b3">
-      <path class="bolt-halo" d="M 665 -20 L 745 120 L 705 132 L 795 270 L 755 282 L 850 430 M 745 120 L 655 190 L 695 200 L 615 300"/>
-      <path class="bolt-core" d="M 665 -20 L 745 120 L 705 132 L 795 270 L 755 282 L 850 430 M 745 120 L 655 190 L 695 200 L 615 300"/>
-    </g>
-  </svg>
-</div>
-
 <div class="shell">
   <div class="panel">
-    <div class="brand" id="hdr">
-      <div class="logo-wrap">
-        <span class="logo-ring"></span>
-      </div>
-      <div class="brand-text">
-        <div class="brand-name">GRONDINES <span>PS4 HEN</span></div>
-        <div class="brand-sub">FIRMWARE 14.05 &bull; GOLDHEN 2.4b19.2 VIA RELAIS</div>
-      </div>
-      <div id="hdr-st" class="st">READY</div>
-    </div>
+    <header class="interface-header" id="hdr">
+      <div class="eyebrow">GRONDINES</div>
+      <h1>PS4 HEN</h1>
+      <p class="brand-sub">FIRMWARE 14.05 &middot; GOLDHEN 2.4b19.2</p>
+    </header>
 
-    <div class="divider" aria-hidden="true"></div>
-
-    <div id="log"></div>
+    <section class="modes" aria-label="GoldHEN 14.05">
+      <button id="b" class="mode" type="button" tabindex="1" disabled><strong class="label">GOLDHEN</strong><small>2.4b19.2 &middot; FW 14.05</small></button>
+    </section>
     <div id="bar"><i id="fill"></i></div>
+    <div id="hdr-st" class="st">READY</div>
 
-    <div class="btns" id="foot">
-      <button id="b" type="button" tabindex="1" disabled><span class="label">GOLDHEN 14.05 // DÉMARRER</span></button>
-      <select id="payload-select" disabled tabindex="-1">
-        <option value="goldhen" selected>GoldHEN 14.05 (b19.2)</option>
-      </select>
-      <button id="btn-hen" class="btn ghost" type="button" disabled>GOLDHEN // AUTO</button>
-      <a id="btn-log" class="btn ghost" href="results.log" target="_blank">LOG</a>
-    </div>
-
-    <div class="footer"><b>GRONDINES</b> &mdash; Host 14.05 par <a href="https://github.com/gm13j/ps1405">THE GAMING MASTER</a></div>
+    <section class="logbox">
+      <div class="loghead">JOURNAL SYSTÈME</div>
+      <div id="log" role="log" aria-live="polite"></div>
+    </section>
   </div>
 </div>
 <div id="msg" style="display:none"></div>
