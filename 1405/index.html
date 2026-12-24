@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" manifest="cache.appcache?rev=20261224-ui2">
+<html lang="fr" manifest="cache.appcache?rev=20261224-ui3">
 <head>
 <!-- © THE GAMING MASTER (THE GAMING MASTER). All rights reserved. -->
 <meta charset="utf-8">
@@ -361,6 +361,9 @@ h1{margin:5px 0;color:#caffd9;font-size:34px;letter-spacing:3px;text-shadow:0 0 
 #fw-picker label{color:#8dffad}
 #firmware{border-color:#257746;background:#06321a;color:#d8ffe8}
 #firmware:focus{outline:2px solid #3388ff;outline-offset:2px}
+#clear-cache{position:fixed;z-index:8;left:12px;bottom:12px;padding:8px 11px;border:1px solid #257746;border-radius:7px;background:rgba(0,16,8,.94);color:#8df5ad;font:11px Consolas,monospace;letter-spacing:1px}
+#clear-cache:hover,#clear-cache:focus{outline:2px solid #3388ff;outline-offset:2px;border-color:#3388ff}
+#clear-cache:disabled{opacity:.55}
 @media(max-width:560px){.shell{padding:18px 14px}h1{font-size:27px}.modes{gap:9px}.mode{min-height:90px;flex-basis:100%;max-width:none;padding:13px 15px}#log{height:155px}#fw-picker{top:8px;right:8px;padding:5px 8px;gap:5px}}
 </style>
 </head>
@@ -387,6 +390,7 @@ h1{margin:5px 0;color:#caffd9;font-size:34px;letter-spacing:3px;text-shadow:0 0 
     </section>
   </div>
 </div>
+<button id="clear-cache" type="button" title="Efface le stockage du site, le Cache Storage et les service workers, puis recharge la page. Le cache HTTP global du navigateur n’est pas accessible aux pages web.">Clear cache</button>
 <div id="msg" style="display:none"></div>
 <script>
 (function(){var c=document.getElementById("matrix"),x=c.getContext("2d"),w=0,h=0,drops=[],font=14,matrixColor="#27d96b";
@@ -2228,6 +2232,22 @@ document.getElementById("b").onclick=__go;
   }, false);
   if (appCache.status === appCache.CACHED) note("READY — offline cache is available.");
   else if (appCache.status === appCache.UNCACHED) note("Waiting for the first online cache download.");
+})();
+</script>
+<script>
+(function(){
+  var button=document.getElementById("clear-cache");
+  if(!button)return;
+  button.onclick=function(){
+    if(window.__started){button.textContent="WAIT FOR HEN";return;}
+    button.disabled=true;button.textContent="Clearing…";
+    var jobs=[];
+    try{localStorage.clear();sessionStorage.clear();}catch(e){}
+    try{if(window.caches&&caches.keys)jobs.push(caches.keys().then(function(keys){return Promise.all(keys.map(function(key){return caches.delete(key);}));}));}catch(e){}
+    try{if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations)jobs.push(navigator.serviceWorker.getRegistrations().then(function(regs){return Promise.all(regs.map(function(reg){return reg.unregister();}));}));}catch(e){}
+    function reload(){var u=new URL(location.href);u.searchParams.set("clearCache",String(+new Date()));location.replace(u.pathname+u.search+u.hash);}
+    Promise.all(jobs).then(reload,reload);
+  };
 })();
 </script>
 

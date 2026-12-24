@@ -1,7 +1,7 @@
 CACHE MANIFEST
-# rev 20261224-grondines-1405-ui2
+# rev 20261224-grondines-1405-ui3
 
-index.html #44465627572e035a20c2b977c3c4ecac7588dad9e5331b53effb5a0b482c471b
+index.html #dd9557d32dc98b60e443165d8cac33023b21238e41a696b3320debb3a6a48ec4
 relay.js #d929dd675ded2b6cedc44cce0b606781dbe60716ed8bbbd3ffff5e13a38c4798
 rpc_worker.js #0badb1dd9cfb81bc6f437d09421ce36eb61cabf8b3f5bc8b8590bb631a29252f
 f.ttf #2efdae542f366a838a5750fcfceba685e370e6fa70b5b0f86b3118ff9cf2abac
