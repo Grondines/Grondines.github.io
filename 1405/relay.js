@@ -94,8 +94,14 @@
       try { sessionStorage.setItem(RUN_KEY, "1"); } catch (e) {}
       setStatus("DÉMARRAGE", "run");
       startExploit();
-      request("/jb?mode=goldhen&fw=14.05", "GET", null, function (http, data) {
-        if (http < 200 || http >= 300 || !data || !data.ok) setStatus("RELAIS INDISPONIBLE", "bad");
+      request("/hb", "GET", null, function (heartbeatStatus, heartbeat) {
+        if (heartbeatStatus < 200 || heartbeatStatus >= 300 || !heartbeat || !heartbeat.ok) {
+          setStatus("RELAIS INDISPONIBLE", "bad");
+          return;
+        }
+        request("/jb?mode=goldhen&fw=14.05", "GET", null, function (http, data) {
+          if (http < 200 || http >= 300 || !data || !data.ok) setStatus("RELAIS INDISPONIBLE", "bad");
+        });
       });
     };
   }

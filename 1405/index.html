@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" manifest="cache.appcache?rev=20261224-ui3">
+<html lang="fr" manifest="cache.appcache?rev=20261224-ui4">
 <head>
 <!-- © THE GAMING MASTER (THE GAMING MASTER). All rights reserved. -->
 <meta charset="utf-8">
@@ -394,6 +394,7 @@ h1{margin:5px 0;color:#caffd9;font-size:34px;letter-spacing:3px;text-shadow:0 0 
 <div id="msg" style="display:none"></div>
 <script>
 (function(){var c=document.getElementById("matrix"),x=c.getContext("2d"),w=0,h=0,drops=[],font=14,matrixColor="#27d96b";
+ window.__stopMatrix=function(){c.width=1;c.height=1;};
  function size(){w=c.width=window.innerWidth;h=c.height=window.innerHeight;drops=[];for(var i=0;i<Math.ceil(w/font);i++)drops[i]=Math.random()*-80;}
  function draw(){if(window.__started)return;x.fillStyle="rgba(0,8,4,.12)";x.fillRect(0,0,w,h);x.fillStyle=matrixColor;x.font=font+"px monospace";
   for(var i=0;i<drops.length;i++){var t=String.fromCharCode(0x30a0+Math.random()*96);x.fillText(t,i*font,drops[i]*font);if(drops[i]*font>h&&Math.random()>.975)drops[i]=0;drops[i]+=.45;}window.requestAnimationFrame(draw);}
@@ -2086,7 +2087,7 @@ function run(){
 }
 
 var __started=false;
-function __go(){ if(__started) return; __started=true; try{ var b=document.getElementById("b"); b.className="off"; b.disabled=true; }catch(e){} setTimeout(run,0); }
+function __go(){ if(__started) return; __started=true; try{if(window.__stopMatrix)window.__stopMatrix();var b=document.getElementById("b"); b.className="off"; b.disabled=true; }catch(e){} setTimeout(run,0); }
 document.getElementById("b").onclick=__go;
 
 </script>
