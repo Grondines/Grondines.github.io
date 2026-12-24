@@ -37,14 +37,10 @@
   var button = document.getElementById("b");
   var status = document.getElementById("hdr-st");
   var oldGo = window.__go;
-  var relayReady = false;
-  var relayVersionOk = false;
-  var fontReady = false;
   var runActive = false;
   var runFinished = false;
   var queue = [];
   var logTimer = null;
-  var progressTimer = null;
 
   function setStatus(text, kind) {
     if (!status) return;
@@ -71,17 +67,6 @@
     if (err) payload.err = String(err).slice(0, 500);
     request("/jbprogress", "POST", JSON.stringify(payload));
   }
-  function fontCheck() {
-    var xhr = new XMLHttpRequest();
-    xhr.open("GET", "f.ttf?check=" + (+new Date()), true);
-    xhr.onreadystatechange = function () {
-      if (xhr.readyState !== 4) return;
-      fontReady = xhr.status === 200 && xhr.responseText && xhr.responseText.length > 1000;
-      updateReady();
-    };
-    xhr.onerror = function () { fontReady = false; updateReady(); };
-    try { xhr.send(null); } catch (e) { fontReady = false; updateReady(); }
-  }
   function updateReady() {
     if (!button) return;
     if (runActive || runFinished) {
@@ -89,25 +74,7 @@
       if (runActive && picker) picker.disabled = true;
       return;
     }
-    button.disabled = !(relayReady && fontReady);
-    if (relayReady && fontReady) setStatus("RELAIS CONNECTÉ", "ok");
-    else if (!relayVersionOk) setStatus("RELAIS 14.05 À DÉPLOYER", "bad");
-    else if (!fontReady && relayReady) setStatus("FICHIER EXPLOIT MANQUANT", "bad");
-    else if (!relayReady) setStatus("RELAIS INDISPONIBLE", "bad");
-  }
-  function heartbeat() {
-    request("/health", "GET", null, function (http, data) {
-      relayVersionOk = !!(http >= 200 && http < 300 && data && data.version === "relay-4-fw1405");
-      if (!relayVersionOk) {
-        relayReady = false;
-        updateReady();
-        return;
-      }
-      request("/hb?fw=14.05", "GET", null, function (hbStatus, hbData) {
-        relayReady = !!(hbStatus >= 200 && hbStatus < 300 && hbData && hbData.ok);
-        updateReady();
-      });
-    });
+    button.disabled = false;
   }
   function startExploit() {
     if (typeof oldGo === "function") oldGo();
@@ -123,20 +90,12 @@
       }
       button.disabled = true;
       if (picker) picker.disabled = true;
-      setStatus("DÉMARRAGE DU RELAIS", "run");
+      runActive = true;
+      try { sessionStorage.setItem(RUN_KEY, "1"); } catch (e) {}
+      setStatus("DÉMARRAGE", "run");
+      startExploit();
       request("/jb?mode=goldhen&fw=14.05", "GET", null, function (http, data) {
-        if (http < 200 || http >= 300 || !data || !data.ok) {
-          button.disabled = false;
-          if (picker) picker.disabled = false;
-          setStatus((data && data.why) || "RELAIS INDISPONIBLE", "bad");
-          log("FW14.05-START-FAILED", (data && data.why) || "HTTP " + http);
-          return;
-        }
-        runActive = true;
-        try { sessionStorage.setItem(RUN_KEY, "1"); } catch (e) {}
-        log("FW14.05-START", "GoldHEN 2.4b19.2");
-        report("running", 1, "Démarrage GoldHEN 14.05");
-        startExploit();
+        if (http < 200 || http >= 300 || !data || !data.ok) setStatus("RELAIS INDISPONIBLE", "bad");
       });
     };
   }
@@ -148,16 +107,49 @@
   };
 
   var originalLog = window.plog;
+  function scheduleRetry(reason, detail) {
+    var attempt = 0;
+    try { attempt = parseInt(sessionStorage.getItem("x1408s_try") || "0", 10) || 0; } catch (e) {}
+    attempt++;
+    log("FW14.05-RETRY", reason + " attempt=" + attempt + " " + String(detail || "").slice(0, 700));
+    if (attempt < 5) {
+      try { sessionStorage.setItem("x1408s_try", String(attempt)); } catch (e) {}
+      report("running", 0, "Nouvelle tentative 14.05", reason);
+      setTimeout(function () { location.reload(); }, 700);
+      return;
+    }
+    runActive = false;
+    runFinished = false;
+    try { sessionStorage.removeItem(RUN_KEY); sessionStorage.removeItem("x1408s_try"); } catch (e) {}
+    if (picker) picker.disabled = false;
+    updateReady();
+    report("failed", 0, "Échec après 5 tentatives", reason);
+    if (window.__GRONDINES_SEND_TAIL) window.__GRONDINES_SEND_TAIL("FAIL", reason + " " + String(detail || ""));
+    setTimeout(function () { location.reload(); }, 700);
+  }
   window.plog = function (tag, detail) {
     if (originalLog) originalLog(tag, detail);
     var name = String(tag || "");
     var text = detail == null ? "" : String(detail);
-    log(name, text);
+    if (/^(X1408S-RETRY|X1408S-DONE)$/.test(name)) {
+      log(name, text);
+    }
+    if (name === "X1408S-S1" && /MISS/.test(text)) {
+      log(name, text);
+      scheduleRetry("userland-miss", text);
+      return;
+    }
+    if (name === "X1408S-CHAIN" && /(cf2=0x0\b|buf=0x0\b|len=0\b)/.test(text)) {
+      log(name, text);
+      scheduleRetry("chain-miss", text);
+      return;
+    }
     if (name === "X1408S-DONE") {
       runActive = false;
       runFinished = true;
       if (picker) picker.disabled = false;
       report("done", 100, "GoldHEN 14.05 chargé");
+      if (window.__GRONDINES_SEND_TAIL) window.__GRONDINES_SEND_TAIL("DONE", text);
       try { sessionStorage.removeItem(RUN_KEY); sessionStorage.removeItem("x1408s_try"); } catch (e) {}
       return;
     }
@@ -165,33 +157,30 @@
       var match = /attempt=(\d+)/.exec(text);
       if (match && +match[1] >= 5) {
         runActive = false;
-        runFinished = true;
+        runFinished = false;
         if (picker) picker.disabled = false;
         report("failed", 0, "Échec après 5 tentatives", text);
-        try { sessionStorage.removeItem(RUN_KEY); } catch (e) {}
+        try { sessionStorage.removeItem(RUN_KEY); sessionStorage.removeItem("x1408s_try"); } catch (e) {}
+        setTimeout(function () { location.reload(); }, 700);
       } else {
         report("running", 0, "Nouvelle tentative 14.05", text);
       }
       return;
     }
-    var pct = window.__PMAP && Number(window.__PMAP[name]);
-    if (pct > 0) report("running", pct, name + (text ? " " + text : ""));
     if (/^(X1408S-ERR|X1408S-RWERR|X1408S-WORKER-ERR)$/.test(name)) {
-      runActive = false;
-      runFinished = true;
-      if (picker) picker.disabled = false;
-      report("failed", 0, name, text);
-      try { sessionStorage.removeItem(RUN_KEY); } catch (e) {}
+      scheduleRetry(name, text);
     }
   };
 
   window.__GRONDINES_SEND_TAIL = function (reason, text) {
     var detail = String(text || "").slice(-1200);
-    var payload = JSON.stringify({ items: [{ tag: "FW14.05-" + String(reason || "LOG"), detail: detail }] });
+    var items = queue.splice(0, 40);
+    items.push({ tag: "FW14.05-" + String(reason || "LOG"), detail: detail });
+    var payload = JSON.stringify({ items: items });
     if (navigator.sendBeacon) {
       try { navigator.sendBeacon(apiUrl("/logbatch"), payload); return; } catch (e) {}
     }
-    log("FW14.05-" + String(reason || "LOG"), detail);
+    request("/logbatch", "POST", payload);
   };
 
   window.addEventListener("error", function (event) {
@@ -201,23 +190,20 @@
     if (picker) picker.disabled = false;
     log("FW14.05-JS-ERR", detail);
     report("failed", 0, "Erreur JavaScript", detail);
+    if (window.__GRONDINES_SEND_TAIL) window.__GRONDINES_SEND_TAIL("JS-ERR", detail);
     try { sessionStorage.removeItem(RUN_KEY); } catch (e) {}
   });
   window.addEventListener("pagehide", function () {
-    flushLogs();
+    if (window.__GRONDINES_SEND_TAIL) window.__GRONDINES_SEND_TAIL("PAGEHIDE", "");
   });
 
-  heartbeat();
-  progressTimer = setInterval(heartbeat, 5000);
-  fontCheck();
+  updateReady();
   try {
     if (sessionStorage.getItem(RUN_KEY) === "1") {
       runActive = true;
       setTimeout(function () {
-        if (relayReady && fontReady) {
-          setStatus("NOUVELLE TENTATIVE", "run");
-          startExploit();
-        }
+        setStatus("NOUVELLE TENTATIVE", "run");
+        startExploit();
       }, 900);
     }
   } catch (e) {}

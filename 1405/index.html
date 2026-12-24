@@ -681,6 +681,7 @@ function run(){
         }
       }
       plog("X1408S-CHAIN","cf2=0x"+cfpFound.toString(16)+" view=0x"+viewPtr.toString(16)+" base=0x"+baseAddr.toString(16)+" len="+byteLen.toString()+" buf=0x"+bufferPtr.toString(16));
+      if(bufferPtr===0n) return;
       if(bufferPtr!==0n){
         var bufferD=readMem(bufferPtr,128);
         plog("X1408S-BUF","d="+bufferD);

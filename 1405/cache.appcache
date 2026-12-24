@@ -1,8 +1,8 @@
 CACHE MANIFEST
-# rev 20261224-grondines-1405-relay2
+# rev 20261224-grondines-1405-relay3
 
-index.html #e5ec72e28f3dd3d53c12daa740a49f34d92cf61cf8c8ad711ddfdb8388fd4133
-relay.js #06a5fd98f6e9d54904dc7608a80bf8a1ab1ff2dedb3647d3f9abb9fb05d3ef16
+index.html #9b886936248880616e1210a38d64e3a3e3911e6860fcc32ff50cf018adab514f
+relay.js #d929dd675ded2b6cedc44cce0b606781dbe60716ed8bbbd3ffff5e13a38c4798
 rpc_worker.js #0badb1dd9cfb81bc6f437d09421ce36eb61cabf8b3f5bc8b8590bb631a29252f
 f.ttf #2efdae542f366a838a5750fcfceba685e370e6fa70b5b0f86b3118ff9cf2abac
 goldhen.bin #490516bbc1fae8faffd3c7b923041dba15e6838829d3339592fc71348e773142
